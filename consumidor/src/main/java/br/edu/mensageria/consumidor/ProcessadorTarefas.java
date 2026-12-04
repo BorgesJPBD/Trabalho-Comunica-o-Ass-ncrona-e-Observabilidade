@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class ProcessadorTarefas {
 
     private static final Logger log = LoggerFactory.getLogger(ProcessadorTarefas.class);
+    private static final NumberFormat REAL = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
 
     private final MeterRegistry registry;
     private final Counter contadorProcessadas;
@@ -37,34 +40,44 @@ public class ProcessadorTarefas {
 
         // Prometheus: tarefas_processadas_total
         this.contadorProcessadas = Counter.builder("tarefas.processadas")
-                .description("Total de tarefas processadas pelo consumidor")
+                .description("Total de tarefas (pedidos) processadas pelo consumidor")
                 .register(registry);
 
         // Prometheus: tarefas_processamento_seconds_count / _sum / _max / _bucket
         this.tempoProcessamento = Timer.builder("tarefas.processamento")
-                .description("Tempo gasto para processar cada tarefa")
+                .description("Tempo gasto para processar cada pedido")
                 .publishPercentileHistogram()
                 .register(registry);
     }
 
     @RabbitListener(queues = RabbitConfig.FILA_TAREFAS)
-    public void processar(Tarefa tarefa,
+    public void processar(Tarefa pedido,
                           @Header(name = AmqpHeaders.REDELIVERED, required = false) Boolean reentregue)
             throws InterruptedException {
 
-        String aviso = Boolean.TRUE.equals(reentregue) ? " (REENTREGUE: não foi concluída antes da interrupção)" : "";
-        log.info("[CONSUMIDOR] Recebida {}{}", tarefa.descricao(), aviso);
+        String aviso = Boolean.TRUE.equals(reentregue) ? " (REENTREGUE: não foi concluído antes da interrupção)" : "";
+        log.info("[CONSUMIDOR] Recebido pedido #{}{} | {}x {} ({}) | {} | cliente: {}",
+                pedido.id(), aviso, pedido.quantidade(), pedido.produto(), pedido.categoria(),
+                REAL.format(pedido.valorTotal()), pedido.cliente());
 
         Timer.Sample cronometro = Timer.start(registry);
 
-        // Simula um trabalho demorado
-        Thread.sleep(ThreadLocalRandom.current().nextInt(minimoMs, maximoMs + 1));
+        // Simula as etapas de um pedido real (o tempo total fica entre minimo-ms e maximo-ms)
+        int tempoTotal = ThreadLocalRandom.current().nextInt(minimoMs, maximoMs + 1);
+        int etapa = tempoTotal / 3;
+
+        log.info("[CONSUMIDOR]   pedido #{} -> conferindo estoque...", pedido.id());
+        Thread.sleep(etapa);
+        log.info("[CONSUMIDOR]   pedido #{} -> separando {} unidade(s) no depósito...", pedido.id(), pedido.quantidade());
+        Thread.sleep(etapa);
+        log.info("[CONSUMIDOR]   pedido #{} -> emitindo nota fiscal...", pedido.id());
+        Thread.sleep(tempoTotal - 2L * etapa);
 
         long duracaoNs = cronometro.stop(tempoProcessamento);
         contadorProcessadas.increment();
         long total = totalProcessadas.incrementAndGet();
 
-        log.info("[CONSUMIDOR] Concluída {} em {} ms | processadas nesta execução: {}",
-                tarefa.descricao(), duracaoNs / 1_000_000, total);
+        log.info("[CONSUMIDOR] Pedido #{} CONFIRMADO em {} ms | processados nesta execução: {}",
+                pedido.id(), duracaoNs / 1_000_000, total);
     }
 }

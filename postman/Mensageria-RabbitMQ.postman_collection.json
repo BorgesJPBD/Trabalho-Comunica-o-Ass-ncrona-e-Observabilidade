@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "Mensageria RabbitMQ - Loja de Informática",
+    "description": "Requisições para o exercício de mensageria. Abra a aba 'Visualize' na resposta para ver os números em destaque.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Enviar 10 pedidos",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8080/tarefas?quantidade=10",
+        "description": "Envia 10 tarefas para a fila 'tarefas'."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Pedidos enviados para a fila\", () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "const brl = v => Number(v).toLocaleString(\"pt-BR\", { style: \"currency\", currency: \"BRL\" });",
+              "const pedidos = (r.pedidos || []).map(p => ({ ...p, unit: brl(p.precoUnitario), total: brl(p.valorTotal) }));",
+              "const soma = (r.pedidos || []).reduce((s, p) => s + Number(p.valorTotal), 0);",
+              "pm.visualizer.set(`",
+              "<div style=\"font-family:sans-serif;padding:16px\">",
+              "  <h2 style=\"margin:0 0 4px\">Loja de Informática: pedidos enviados para a fila</h2>",
+              "  <p style=\"margin:0 0 12px;color:#555\">Enviados agora: <b>{{agora}}</b> | Total enviados pelo produtor: <b>{{total}}</b> | Valor deste lote: <b>{{soma}}</b></p>",
+              "  <table style=\"border-collapse:collapse;width:100%;font-size:14px\">",
+              "    <tr style=\"background:#1f77b4;color:white;text-align:left\">",
+              "      <th style=\"padding:6px\">Pedido</th><th style=\"padding:6px\">Cliente</th><th style=\"padding:6px\">Produto</th>",
+              "      <th style=\"padding:6px\">Categoria</th><th style=\"padding:6px\">Qtd</th><th style=\"padding:6px\">Unitário</th><th style=\"padding:6px\">Total</th>",
+              "    </tr>",
+              "    {{#each pedidos}}",
+              "    <tr style=\"border-bottom:1px solid #ddd\">",
+              "      <td style=\"padding:6px\">#{{id}}</td><td style=\"padding:6px\">{{cliente}}</td><td style=\"padding:6px\">{{produto}}</td>",
+              "      <td style=\"padding:6px\">{{categoria}}</td><td style=\"padding:6px\">{{quantidade}}</td><td style=\"padding:6px\">{{unit}}</td><td style=\"padding:6px\"><b>{{total}}</b></td>",
+              "    </tr>",
+              "    {{/each}}",
+              "  </table>",
+              "</div>`, { agora: r.enviadasAgora, total: r.totalEnviadas, soma: brl(soma), pedidos });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Enviar 15 pedidos (com consumidor parado)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8080/tarefas?quantidade=15",
+        "description": "Use com o consumidor parado para acumular mais de 10 mensagens e disparar o alerta."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Pedidos enviados para a fila\", () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "const brl = v => Number(v).toLocaleString(\"pt-BR\", { style: \"currency\", currency: \"BRL\" });",
+              "const pedidos = (r.pedidos || []).map(p => ({ ...p, unit: brl(p.precoUnitario), total: brl(p.valorTotal) }));",
+              "const soma = (r.pedidos || []).reduce((s, p) => s + Number(p.valorTotal), 0);",
+              "pm.visualizer.set(`",
+              "<div style=\"font-family:sans-serif;padding:16px\">",
+              "  <h2 style=\"margin:0 0 4px\">Loja de Informática: pedidos enviados para a fila</h2>",
+              "  <p style=\"margin:0 0 12px;color:#555\">Enviados agora: <b>{{agora}}</b> | Total enviados pelo produtor: <b>{{total}}</b> | Valor deste lote: <b>{{soma}}</b></p>",
+              "  <table style=\"border-collapse:collapse;width:100%;font-size:14px\">",
+              "    <tr style=\"background:#1f77b4;color:white;text-align:left\">",
+              "      <th style=\"padding:6px\">Pedido</th><th style=\"padding:6px\">Cliente</th><th style=\"padding:6px\">Produto</th>",
+              "      <th style=\"padding:6px\">Categoria</th><th style=\"padding:6px\">Qtd</th><th style=\"padding:6px\">Unitário</th><th style=\"padding:6px\">Total</th>",
+              "    </tr>",
+              "    {{#each pedidos}}",
+              "    <tr style=\"border-bottom:1px solid #ddd\">",
+              "      <td style=\"padding:6px\">#{{id}}</td><td style=\"padding:6px\">{{cliente}}</td><td style=\"padding:6px\">{{produto}}</td>",
+              "      <td style=\"padding:6px\">{{categoria}}</td><td style=\"padding:6px\">{{quantidade}}</td><td style=\"padding:6px\">{{unit}}</td><td style=\"padding:6px\"><b>{{total}}</b></td>",
+              "    </tr>",
+              "    {{/each}}",
+              "  </table>",
+              "</div>`, { agora: r.enviadasAgora, total: r.totalEnviadas, soma: brl(soma), pedidos });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Estado da fila tarefas (RabbitMQ)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:15672/api/queues/%2F/tarefas",
+        "description": "Consulta a API do RabbitMQ: pendentes, em processamento e consumidores conectados.",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "admin",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "admin",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Fila encontrada\", () => pm.response.to.have.status(200));",
+              "const q = pm.response.json();",
+              "const pendentes = q.messages_ready ?? 0;",
+              "const emProc = q.messages_unacknowledged ?? 0;",
+              "const consumidores = q.consumers ?? 0;",
+              "pm.visualizer.set(`",
+              "<div style=\"font-family:sans-serif;display:flex;gap:16px;justify-content:center;padding:24px;text-align:center\">",
+              "  <div style=\"padding:16px 24px;border-radius:12px;color:white;background:{{corPend}}\">",
+              "    <div style=\"font-size:16px\">Pendentes na fila</div>",
+              "    <div style=\"font-size:56px;font-weight:bold\">{{pendentes}}</div>",
+              "    <div style=\"font-size:13px\">{{avisoPend}}</div>",
+              "  </div>",
+              "  <div style=\"padding:16px 24px;border-radius:12px;background:#eee\">",
+              "    <div style=\"font-size:16px\">Em processamento</div>",
+              "    <div style=\"font-size:56px;font-weight:bold\">{{emProc}}</div>",
+              "  </div>",
+              "  <div style=\"padding:16px 24px;border-radius:12px;color:white;background:{{corCons}}\">",
+              "    <div style=\"font-size:16px\">Consumidores conectados</div>",
+              "    <div style=\"font-size:56px;font-weight:bold\">{{consumidores}}</div>",
+              "    <div style=\"font-size:13px\">{{avisoCons}}</div>",
+              "  </div>",
+              "</div>`, {",
+              "  pendentes, emProc, consumidores,",
+              "  corPend: pendentes > 10 ? \"#d62728\" : (pendentes > 0 ? \"#ff7f0e\" : \"#2ca02c\"),",
+              "  avisoPend: pendentes > 10 ? \"ALERTA: mais de 10 pendentes\" : \"\",",
+              "  corCons: consumidores > 0 ? \"#2ca02c\" : \"#d62728\",",
+              "  avisoCons: consumidores > 0 ? \"consumidor NO AR\" : \"consumidor PARADO\"",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Resumo do produtor",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8080/tarefas/resumo",
+        "description": "Total de tarefas enviadas desde que o produtor subiu."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Resumo do produtor\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Saúde do consumidor",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8081/actuator/health",
+        "description": "Retorna UP quando o consumidor está no ar. Com ele parado, a requisição falha (connection refused)."
+      }
+    }
+  ]
+}
