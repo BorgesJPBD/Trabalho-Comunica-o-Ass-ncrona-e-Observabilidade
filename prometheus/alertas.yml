@@ -1,0 +1,20 @@
+groups:
+  - name: mensageria
+    rules:
+      - alert: FilaTarefasComMaisDe10Pendentes
+        expr: rabbitmq_queue_messages_ready{queue="tarefas"} > 10
+        for: 15s
+        labels:
+          severidade: alta
+        annotations:
+          resumo: "Fila 'tarefas' com {{ $value }} mensagens pendentes"
+          descricao: "Há mais de 10 mensagens aguardando processamento. O consumidor pode estar parado ou lento."
+
+      - alert: ConsumidorFora
+        expr: up{job="consumidor"} == 0
+        for: 10s
+        labels:
+          severidade: alta
+        annotations:
+          resumo: "Consumidor fora do ar"
+          descricao: "O Prometheus não consegue coletar métricas do consumidor."

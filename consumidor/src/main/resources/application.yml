@@ -1,0 +1,34 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: consumidor
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 5672
+    username: admin
+    password: admin
+    listener:
+      simple:
+        # Confirmação (ack) automática feita pelo Spring APÓS o método terminar sem erro.
+        # Se o consumidor cair no meio, a mensagem volta para a fila.
+        acknowledge-mode: auto
+        prefetch: 1        # pega uma tarefa por vez
+        concurrency: 1
+        max-concurrency: 1
+
+# Tempo simulado de processamento de cada tarefa (ms)
+tarefas:
+  processamento:
+    minimo-ms: 1000
+    maximo-ms: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: consumidor
